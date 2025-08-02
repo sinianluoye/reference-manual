@@ -17,6 +17,7 @@ open Lean.Elab.Tactic.GuardMsgs.WhitespaceMode
 
 set_option maxRecDepth 1500
 
+/-
 #doc (Manual) "Definitions" =>
 %%%
 tag := "definitions"
@@ -33,8 +34,27 @@ The following commands in Lean are definition-like: {TODO}[Render commands as th
 All of these commands cause Lean to {tech key:="elaborator"}[elaborate] a term based on a {tech}[signature].
 With the exception of {keywordOf Lean.Parser.Command.example}`example`, which discards the result, the resulting expression in Lean's core language is saved for future use in the environment.
 The {keywordOf Lean.Parser.Command.declaration}`instance` command is described in the {ref "instance-declarations"}[section on instance declarations].
+-/
+
+#doc (Manual) "定义" =>
+%%%
+tag := "definitions"
+file := "Definitions"
+%%%
+
+Lean中以下命令是定义类指令：{TODO}[Render commands as their name (a la tactic index)]
+ * {keyword}`def`
+ * {keyword}`abbrev`
+ * {keyword}`example`
+ * {keyword}`theorem`
+ * {keyword}`opaque`
+
+所有这些命令都会使Lean基于{tech key:="signature"}[签名]对项进行{tech key:="elaborator"}[繁释]。
+除了{keywordOf Lean.Parser.Command.example}`example`会丢弃结果外，在Lean核心语言中得到的表达式都会保存在环境中供将来使用。
+{keywordOf Lean.Parser.Command.declaration}`instance`命令在{ref "instance-declarations"}[实例声明一节]中描述。
 
 
+/-
 # Modifiers
 %%%
 tag := "declaration-modifiers"
@@ -43,7 +63,18 @@ tag := "declaration-modifiers"
 Declarations accept a consistent set of {deftech}_modifiers_, all of which are optional.
 Modifiers change some aspect of the declaration's interpretation; for example, they can add documentation or change its scope.
 The order of modifiers is fixed, but not every kind of declaration accepts every kind of modifier.
+-/
 
+# 修饰符
+%%%
+tag := "declaration-modifiers"
+%%%
+
+声明接受一组一致的{deftech key:="modifiers"}_修饰符_，这些修饰符都是可选的。
+修饰符改变声明解释的某些方面；例如，它们可以添加文档或改变其作用域。
+修饰符的顺序是固定的，但并非每种声明都接受每种修饰符。
+
+/-
 :::syntax declModifiers (open := false) (alias:=Lean.Parser.Command.declModifiers) (title := "Declaration Modifiers")
 Modifiers consist of the following, in order, all of which are optional:
  1. a documentation comment,
@@ -65,7 +96,31 @@ $[$_]?
 {deftech}_Documentation comments_ are used to provide in-source API documentation for the declaration that they modify.
 Documentation comments are not, in fact comments: it is a syntax error to put a documentation comment in a position where it is not processed as documentation.
 They also occur in positions where some kind of text is required, but string escaping would be onerous, such as the desired messages on the {keywordOf Lean.guardMsgsCmd}`#guard_msgs` command.
+-/
 
+:::syntax declModifiers (open := false) (alias:=Lean.Parser.Command.declModifiers) (title := "声明修饰符")
+修饰符包含以下内容，按顺序排列，全部可选：
+ 1. 文档注释，
+ 2. {tech key:="attributes"}[属性]列表，
+ 3. 命名空间控制，指定结果名称是{tech key:="private"}[私有]还是{tech key:="protected"}[受保护]的，
+ 4. {keyword}`noncomputable`关键字，将定义从编译中排除，
+ 5. {keyword}`unsafe`关键字，以及
+ 6. 递归修饰符{keyword}`partial`或{keyword}`nonrec`，禁用终止证明或完全禁止递归。
+```grammar
+$[$_:docComment]?
+$[$_:attributes]?
+$[$_]?
+$[noncomputable]?
+$[unsafe]?
+$[$_]?
+```
+:::
+
+{deftech key:="documentation comments"}_文档注释_用于为其修饰的声明提供源内API文档。
+文档注释实际上不是注释：将文档注释放在不作为文档处理的位置是语法错误。
+它们也出现在需要某种文本但字符串转义会很繁琐的位置，例如{keywordOf Lean.guardMsgsCmd}`#guard_msgs`命令上的期望消息。
+
+/-
 :::syntax docComment (open:=false) (title := "Documentation Comments")
 
 Documentation comments are like ordinary block comments, but they begin with the sequence `/--` rather than `/-`; just like ordinary comments, they are terminated with `-/`.
@@ -89,8 +144,34 @@ Noncomputable functions are very useful for specification and reasoning, even if
 
 The {keyword}`unsafe` marker exempts a definition from kernel checking and enables it to access features that may undermine Lean's guarantees.
 It should be used with great care, and only with a thorough understanding of Lean's internals.
+-/
+
+:::syntax docComment (open:=false) (title := "文档注释")
+
+文档注释类似于普通的块注释，但它们以序列`/--`而不是`/-`开始；就像普通注释一样，它们以`-/`结束。
+
+```grammar
+/--
+...
+-/
+```
+:::
+
+属性是一个可扩展的修饰符集合，将附加信息与声明关联。
+它们在{ref "attributes"}[专门的章节]中描述。
+
+如果声明标记为{deftech key:="private"}[{keyword}`private`]，则在定义它的模块外部无法访问。
+如果它是{keyword}`protected`，则打开其命名空间不会将其引入作用域。
+
+标记为{keyword}`noncomputable`的函数不会被编译，无法执行。
+如果函数使用选择公理或排中律等不可计算推理原理来产生与其返回答案相关的数据，或者如果它们使用出于效率原因而被排除在代码生成之外的Lean特性（如{tech key:="recursors"}[递归子]），则函数必须是不可计算的。
+不可计算函数对于规约和推理非常有用，即使它们无法编译和执行。
+
+{keyword}`unsafe`标记使定义免于内核检查，并使其能够访问可能破坏Lean保证的特性。
+应谨慎使用，并且只有在彻底了解Lean内部机制的情况下才使用。
 
 
+/-
 # Headers and Signatures
 %%%
 tag := "signature-syntax"
@@ -105,7 +186,24 @@ In Lean, signatures are written in a consistent format in different kinds of dec
 
 Most headers begin with a {deftech}_declaration name_, which is followed by the signature proper: its parameters and the resulting type.
 A declaration name is a name that may optionally include universe parameters.
+-/
 
+# 标题和签名
+%%%
+tag := "signature-syntax"
+%%%
+
+定义或声明的{deftech key:="header"}_标题_由被声明或定义的常量（如果相关）及其签名组成。
+常量的{deftech key:="signature"}_签名_指定了如何使用它。
+签名中的信息不仅仅是类型，还包括诸如{tech key:="universe parameter"}[宇宙层级参数]和其可选参数的默认值等信息。
+在Lean中，签名在不同类型的声明中以一致的格式编写。
+
+## 声明名称
+
+大多数标题以{deftech key:="declaration name"}_声明名称_开始，后跟适当的签名：其参数和结果类型。
+声明名称是一个可以选择性地包含宇宙参数的名称。
+
+/-
 :::syntax declId (open := false) (title := "Declaration Names")
 Declaration names without universe parameters consist of an identifier:
 ```grammar
@@ -128,7 +226,32 @@ tag := "parameter-syntax"
 
 After the name, if present, is the header's signature.
 The signature specifies the declaration's parameters and type.
+-/
 
+:::syntax declId (open := false) (title := "声明名称")
+不带宇宙参数的声明名称由标识符组成：
+```grammar
+$_:ident
+```
+
+带宇宙参数的声明名称由标识符后跟一个句点和大括号中的一个或多个宇宙参数名称组成：
+```grammar
+$_.{$_, $_,*}
+```
+这些宇宙参数名称是绑定出现。
+:::
+
+示例不包括声明名称，实例声明的名称是可选的。
+
+## 参数和类型
+%%%
+tag := "parameter-syntax"
+%%%
+
+名称之后（如果存在）是标题的签名。
+签名指定声明的参数和类型。
+
+/-
 :::syntax declSig (open := false) (title := "Declaration Signatures")
 A signature consists of zero or more parameters, followed by a colon and a type.
 
@@ -163,8 +286,43 @@ Parameters other than identifiers or underscores are collectively referred to as
 All bracketed binders specify the type of a parameter, and most include parameter names.
 The name is optional for instance implicit parameters.
 Using an underscore (`_`) instead of a parameter name indicates an anonymous parameter.
+-/
+
+:::syntax declSig (open := false) (title := "声明签名")
+签名由零个或多个参数组成，后跟冒号和类型。
+
+```grammar
+$_* : $_
+```
+:::
+
+:::syntax optDeclSig (open := false) (title := "可选签名")
+签名通常是可选的。
+在这些情况下，即使省略类型，也可以提供参数。
+```grammar
+$_* $[: $_]?
+```
+:::
+
+参数可以有三种形式：
+ * 标识符，它命名参数但不提供类型。
+   这些参数的类型必须在繁释期间推断。
+ * 下划线（`_`），表示在局部作用域中无法按名称访问的参数。
+   这些参数的类型也必须在繁释期间推断。
+ * 括号绑定器，可以指定一个或多个参数的每个方面，包括它们的名称、类型、默认值，以及它们是显式、隐式、严格隐式还是实例隐式的。
+
+## 括号参数绑定
+%%%
+tag := "bracketed-parameter-syntax"
+%%%
+
+除标识符或下划线之外的参数统称为{deftech key:="bracketed binders"}_括号绑定器_，因为指定它们的每种语法形式都有某种括号、大括号或圆括号。
+所有括号绑定器都指定参数的类型，大多数包括参数名称。
+对于实例隐式参数，名称是可选的。
+使用下划线（`_`）代替参数名称表示匿名参数。
 
 
+/-
 :::syntax bracketedBinder (open := false) (title := "Explicit Parameters")
 Parenthesized parameters indicate explicit parameters.
 If more than one identifier or underscore is provided, then all of them become parameters with the same type.
@@ -215,7 +373,60 @@ Parameters in square brackets indicate {tech}[instance implicit] parameters, whi
 [$[$x :]? $t]
 ```
 :::
+-/
 
+:::syntax bracketedBinder (open := false) (title := "显式参数")
+括号内的参数表示显式参数。
+如果提供了多个标识符或下划线，则它们都成为具有相同类型的参数。
+```grammar
+($x $x* : $t)
+```
+:::
+
+:::syntax bracketedBinder (title := "可选和自动参数")
+带有`:=`的括号参数为参数分配默认值。
+带有默认值的参数称为{deftech key:="optional parameters"}_可选参数_。
+在调用点，如果未提供参数，则使用提供的项来填充它。
+签名中的先前参数在默认值的作用域内，它们在调用点的值被替换到默认值项中。
+
+如果提供了{ref "tactics"}[策略脚本]，则在调用点执行策略以合成参数值；通过策略填充的参数称为{deftech key:="automatic parameters"}_自动参数_。
+```grammar
+($x $x* : $t := $e)
+```
+:::
+
+:::syntax bracketedBinder (title := "隐式参数")
+大括号中的参数表示{tech key:="implicit"}[隐式]参数。
+除非在调用点按名称提供，否则这些参数预期通过调用点的归一来合成。
+隐式参数在所有调用点都会被合成。
+```grammar
+{$x $x* : $t}
+```
+:::
+
+:::syntax bracketedBinder (title := "严格隐式参数")
+双大括号中的参数表示{tech key:="strict implicit"}[严格隐式]参数。
+`⦃ … ⦄`和`{{ … }}`是等价的。
+与隐式参数一样，当未按名称提供时，这些参数预期通过调用点的归一来合成。
+严格隐式参数仅在签名中的后续参数也被提供时才在调用点合成。
+
+```grammar
+⦃$x $x* : $t⦄
+```
+```grammar
+{{$x $x* : $t}}
+```
+
+:::
+
+:::syntax bracketedBinder (title := "实例隐式参数")
+方括号中的参数表示{tech key:="instance implicit"}[实例隐式]参数，它们在调用点使用{tech key:="synthesis"}[实例合成]来合成。
+```grammar
+[$[$x :]? $t]
+```
+:::
+
+/-
 The parameters are always in scope in the signature's type, which occurs after the colon.
 They are also in scope in the declaration's body, while names bound in the type itself are only in scope in the type.
 Thus, parameter names are used twice:
@@ -246,7 +457,40 @@ def mustBeEqual (n : Nat) : (k : Nat) → n = k → String :=
 :::
 
 The section on {ref "function-application"}[function application] describes the interpretation of {tech key:="optional parameter"}[optional], {tech key:="automatic parameter"}[automatic], {tech}[implicit], and {tech}[instance implicit] parameters in detail.
+-/
 
+参数总是在签名类型的作用域内，即出现在冒号之后。
+它们也在声明体的作用域内，而在类型本身中绑定的名称仅在该类型的作用域内。
+因此，参数名称被使用两次：
+ * 作为声明函数类型中的名称，作为{tech key:="dependent"}[依值函数类型]的一部分被绑定。
+ * 作为声明体中的名称。
+   在函数定义中，它们被{keywordOf Lean.Parser.Term.fun}`fun`绑定。
+
+:::example "参数作用域"
+{lean}`add`的签名包含一个参数`n`。
+此外，签名的类型是{lean}`(k : Nat) → Nat`，这是一个包含`k`的函数类型。
+参数`n`在函数体的作用域内，但`k`不在。
+
+```lean
+def add (n : Nat) : (k : Nat) → Nat
+  | 0 => n
+  | k' + 1 => 1 + add n k'
+```
+
+与{lean}`add`一样，{lean}`mustBeEqual`的签名包含一个参数`n`。
+它在类型中的作用域内（在命题中出现），也在函数体中的作用域内（作为消息的一部分出现）。
+```lean
+def mustBeEqual (n : Nat) : (k : Nat) → n = k → String :=
+  fun _ =>
+    fun
+    | rfl => s!"Equal - both are {n}!"
+
+```
+:::
+
+{ref "function-application"}[函数应用]一节详细描述了{tech key:="optional parameter"}[可选]、{tech key:="automatic parameter"}[自动]、{tech key:="implicit"}[隐式]和{tech key:="instance implicit"}[实例隐式]参数的解释。
+
+/-
 ## Automatic Implicit Parameters
 %%%
 tag := "automatic-implicit-parameters"
@@ -261,7 +505,23 @@ This process is iterated: if the inferred type for the freshly-inserted implicit
 Implicit parameters that don't correspond to names written in signatures are assigned names akin to those of {tech}[inaccessible] hypotheses in proofs, which cannot be referred to.
 They show up in signatures with a trailing dagger (`'✝'`).
 This prevents an arbitrary choice of name by Lean from becoming part of the API by being usable as a {tech}[named argument].
+-/
 
+## 自动隐式参数
+%%%
+tag := "automatic-implicit-parameters"
+%%%
+
+默认情况下，签名中出现的其他未绑定名称会在可能时转换为隐式参数。
+这些参数称为{deftech key:="automatic implicit parameters"}_自动隐式参数_。
+当它们不在应用的函数位置，且签名中有足够信息来推断它们的类型和任何排序约束时，这是可能的。
+此过程是迭代的：如果新插入的隐式参数的推断类型具有不唯一确定的依赖项，则这些依赖项会被进一步的隐式参数替换。
+
+不对应于签名中编写的名称的隐式参数被分配类似于证明中{tech key:="inaccessible"}[不可访问]假设的名称，无法引用。
+它们在签名中以尾随短剑符号（`'✝'`）出现。
+这防止了Lean的任意名称选择通过可用作{tech key:="named argument"}[命名参数]而成为API的一部分。
+
+/-
 ::::leanSection
 ```lean show:=false
 variable {α : Type u} {β : Type v}
@@ -287,7 +547,35 @@ map.{u, v} {α : Type u} {β : Type v}
 ::::
 
 ::::example "No Automatic Implicit Parameters"
+-/
 
+::::leanSection
+```lean show:=false
+variable {α : Type u} {β : Type v}
+```
+:::example "自动隐式参数"
+
+在{lean}`map`的这个定义中，{lean}`α`和{lean}`β`没有显式绑定。
+这不是错误，而是被转换为隐式参数。
+因为它们必须是类型，但没有约束它们的宇宙，所以宇宙参数`u`和`v`也被插入。
+```lean
+def map (f : α → β) : (xs : List α) → List β
+  | [] => []
+  | x :: xs => f x :: map f xs
+```
+
+{lean}`map`的完整签名是：
+```signature
+map.{u, v} {α : Type u} {β : Type v}
+  (f : α → β) (xs : List α) :
+  List β
+```
+:::
+::::
+
+::::example "无自动隐式参数"
+
+/-
 :::leanSection
 ```lean show:=false
 universe u v
@@ -339,9 +627,62 @@ def map {α β} (f : α → β) :
 ```
 
 ::::
+-/
+
+:::leanSection
+```lean show:=false
+universe u v
+variable {α : Type u} {β : Type v}
+```
+
+在这个定义中，{lean}`α`和{lean}`β`没有显式绑定。
+因为{option}`autoImplicit`被禁用，这是一个错误：
+:::
+
+:::keepEnv
+```lean (error := true) (name := noAuto)
+set_option autoImplicit false
+
+def map (f : α → β) : (xs : List α) → List β
+  | [] => []
+  | x :: xs => f x :: map f xs
+```
+
+```leanOutput noAuto
+unknown identifier 'α'
+```
+```leanOutput noAuto
+unknown identifier 'β'
+```
+:::
+
+完整的签名允许定义被接受：
+```lean (keep := false)
+set_option autoImplicit false
+
+def map.{u, v} {α : Type u} {β : Type v}
+    (f : α → β) :
+    (xs : List α) → List β
+  | [] => []
+  | x :: xs => f x :: map f xs
+```
+
+对于没有显式类型注释的参数，宇宙参数会自动插入。
+即使在{option}`autoImplicit`被禁用时，类型参数的宇宙也可以被推断，并插入适当的宇宙参数：
+```lean (keep := false)
+set_option autoImplicit false
+
+def map {α β} (f : α → β) :
+    (xs : List α) → List β
+  | [] => []
+  | x :: xs => f x :: map f xs
+```
+
+::::
 
 
 
+/-
 :::::example "Iterated Automatic Implicit Parameters"
 
 :::leanSection
@@ -376,6 +717,52 @@ First, {lean}`i` is inserted; but its type depends on the upper bound {lean}`n` 
 In the second round, {lean}`n` is inserted, using a machine-chosen name.
 Because {lean}`n`'s type is {lean}`Nat`, which has no dependencies, the process terminates.
 The final signature can be seen with {keywordOf Lean.Parser.Command.check}`#check`:
+:::
+```lean (name := checkAdd)
+#check AtLeast.add
+```
+```leanOutput checkAdd
+AtLeast.add {n✝ : Nat} {i : Fin n✝} (x y : AtLeast i) : AtLeast i
+```
+::::
+
+:::::
+-/
+
+:::::example "迭代自动隐式参数"
+
+:::leanSection
+````lean (show := false)
+variable (i : Fin n)
+````
+给定一个由{lean}`n`界定的数，由类型`Fin n`表示，{lean}`AtLeast i`是一个自然数配对其至少与`i`一样大的证明。
+:::
+```lean
+structure AtLeast (i : Fin n) where
+  val : Nat
+  val_gt_i : val ≥ i.val
+```
+
+这些数可以相加：
+```lean
+def AtLeast.add (x y : AtLeast i) : AtLeast i :=
+  AtLeast.mk (x.val + y.val) <| by
+    cases x
+    cases y
+    dsimp only
+    omega
+```
+
+::::paragraph
+:::leanSection
+````lean (show := false)
+variable (i : Fin n)
+````
+{lean}`AtLeast.add`的签名需要多轮自动隐式参数插入。
+首先，{lean}`i`被插入；但其类型依赖于{lean}`Fin n`的上界{lean}`n`。
+在第二轮中，{lean}`n`被插入，使用机器选择的名称。
+因为{lean}`n`的类型是{lean}`Nat`，没有依赖项，所以过程终止。
+最终签名可以用{keywordOf Lean.Parser.Command.check}`#check`看到：
 :::
 ```lean (name := checkAdd)
 #check AtLeast.add
