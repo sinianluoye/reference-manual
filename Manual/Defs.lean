@@ -774,6 +774,7 @@ AtLeast.add {n✝ : Nat} {i : Fin n✝} (x y : AtLeast i) : AtLeast i
 
 :::::
 
+/-
 Automatic implicit parameter insertion takes place after the insertion of parameters due to {tech}[section variables].
 Parameters that correspond to section variables have the same name as the corresponding variable, even when they do not correspond to a name written directly in the signature, and disabling automatic implicit parameters has no effect the parameters that correspond to section variables.
 However, when automatic implicit parameters are enabled, section variable declarations that contain otherwise-unbound variables receive additional section variables that follow the same rules as those for implicit parameters.
@@ -785,8 +786,22 @@ Setting the option {option}`relaxedAutoImplicit` to {lean}`false` disables relax
 {optionDocs relaxedAutoImplicit}
 
 {optionDocs autoImplicit}
+-/
+
+自动隐式参数插入在由于{tech key:="section variables"}[段落变量]插入参数之后进行。
+对应于段落变量的参数与对应变量同名，即使它们不对应于直接在签名中编写的名称，禁用自动隐式参数对对应于段落变量的参数没有影响。
+但是，当启用自动隐式参数时，包含其他未绑定变量的段落变量声明会接收遵循与隐式参数相同规则的附加段落变量。
+
+自动隐式参数插入由两个选项控制。
+默认情况下，自动隐式参数插入是_宽松的_，这意味着任何未绑定的标识符都可能是自动插入的候选者。
+将选项{option}`relaxedAutoImplicit`设置为{lean}`false`会禁用宽松模式，仅使由单个字符后跟零个或多个数字组成的标识符被考虑用于自动插入。
+
+{optionDocs relaxedAutoImplicit}
+
+{optionDocs autoImplicit}
 
 
+/-
 ::::example "Relaxed vs Non-Relaxed Automatic Implicit Parameters"
 
 Misspelled identifiers or missing imports can end up as unwanted implicit parameters, as in this example:
@@ -859,6 +874,81 @@ def select (choices : α × α × α) : Answer →  α
 unknown identifier 'α'
 ````
 :::
+-/
+
+::::example "宽松vs非宽松自动隐式参数"
+
+拼写错误的标识符或缺失的导入最终可能成为不需要的隐式参数，如此例所示：
+```lean
+inductive Answer where
+  | yes
+  | maybe
+  | no
+```
+:::keepEnv
+```lean  (name := asnwer) (error := true)
+def select (choices : α × α × α) : Asnwer →  α
+  | .yes => choices.1
+  | .maybe => choices.2.1
+  | .no => choices.2.2
+```
+产生的错误消息说明参数的类型不是常量，因此点记号不能在模式中使用：
+```leanOutput asnwer
+invalid dotted identifier notation, expected type is not of the form (... → C ...) where C is a constant
+  Asnwer
+```
+这是因为签名是：
+```signature
+select.{u_1, u_2}
+  {α : Type u_1}
+  {Asnwer : Sort u_2}
+  (choices : α × α × α) :
+  Asnwer → α
+```
+:::
+
+禁用宽松自动隐式参数使错误更清晰，同时仍允许类型自动插入：
+:::keepEnv
+```lean  (name := asnwer2) (error := true)
+set_option relaxedAutoImplicit false
+
+def select (choices : α × α × α) : Asnwer →  α
+  | .yes => choices.1
+  | .maybe => choices.2.1
+  | .no => choices.2.2
+```
+```leanOutput asnwer2
+unknown identifier 'Asnwer'
+```
+:::
+
+纠正错误允许定义被接受。
+:::keepEnv
+```lean
+set_option relaxedAutoImplicit false
+
+def select (choices : α × α × α) : Answer →  α
+  | .yes => choices.1
+  | .maybe => choices.2.1
+  | .no => choices.2.2
+```
+:::
+
+完全关闭自动隐式参数导致定义被拒绝：
+:::keepEnv
+```lean (error := true) (name := noauto)
+set_option autoImplicit false
+
+def select (choices : α × α × α) : Answer →  α
+  | .yes => choices.1
+  | .maybe => choices.2.1
+  | .no => choices.2.2
+```
+````leanOutput noauto
+unknown identifier 'α'
+````
+:::
+/-
 ::::
 
 # Definitions
@@ -874,7 +964,25 @@ To preserve the consistency of Lean's type theory as a logic, recursive function
 The headers and bodies of definitions are elaborated together.
 If the header is incompletely specified (e.g. a parameter's type or the codomain is missing), then the body may provide sufficient information for the elaborator to reconstruct the missing parts.
 However, {tech}[instance implicit] parameters must be specified in the header or as {tech}[section variables].
+-/
 
+::::
+
+# 定义
+
+定义将新常量作为代表项的名称添加到全局环境中。
+作为内核定义等价的一部分，这个新常量可以通过{tech key:="δ"}[δ-规约]被其所代表的项替换。
+在繁释器中，这种替换由常量的{tech key:="reducibility"}[可规约性]控制。
+新常量可能是{tech key:="universe polymorphism"}[宇宙多态的]，在这种情况下，出现可以用不同的宇宙层级参数实例化它。
+
+函数定义可能是递归的。
+为了保持Lean类型理论作为逻辑的一致性，递归函数必须要么対内核不透明（例如，通过{ref "partial-functions"}[声明它们为{keyword}`partial`]），要么用{ref "recursive-definitions"}[递归定义章节]中描述的策略之一证明终止。
+
+定义的标题和主体一起繁释。
+如果标题不完全指定（例如，参数的类型或上域缺失），那么主体可能提供足够的信息让繁释器重构缺失的部分。
+但是，{tech key:="instance implicit"}[实例隐式]参数必须在标题中或作为{tech key:="section variables"}[段落变量]指定。
+
+/-
 :::syntax Lean.Parser.Command.declaration alias:=Lean.Parser.Command.definition (title := "Definitions")
 Definitions that use `:=` associate the term on the right-hand side with the constant's name.
 The term is wrapped in a {keywordOf Lean.Parser.Term.fun}`fun` for each parameter, and the type is found by binding the parameters in a function type.
@@ -923,8 +1031,59 @@ abbrev $_ $_ where
   $_*
 ```
 :::
+-/
+
+:::syntax Lean.Parser.Command.declaration alias:=Lean.Parser.Command.definition (title := "定义")
+使用`:=`的定义将右侧的项与常量名称关联。
+该项被每个参数的{keywordOf Lean.Parser.Term.fun}`fun`包装，类型通过在函数类型中绑定参数找到。
+使用{keyword}`def`的定义是{tech key:="semireducible"}[半可规约的]。
+
+```grammar
+$_:declModifiers
+def $_ $_ := $_
+```
+
+定义可以使用模式匹配。
+这些定义被脱糖为{keywordOf Lean.Parser.Term.match}`match`的使用。
+
+```grammar
+$_:declModifiers
+def $_ $_
+  $[| $_ => $_]*
+```
+
+结构类型的值或返回它们的函数可以通过在{keyword}`where`之后提供其字段的值来定义：
+
+```grammar
+$_:declModifiers
+def $_ $_ where
+  $_*
+```
+:::
+
+:::syntax Lean.Parser.Command.declaration alias:=Lean.Parser.Command.abbrev (title := "缩写")
+缩写与使用{keyword}`def`的定义相同，除了它们是{tech key:="reducible"}[可规约的]。
+
+```grammar
+$_:declModifiers
+abbrev $_ $_ := $_
+```
+
+```grammar
+$_:declModifiers
+abbrev $_ $_
+  $[| $_ => $_]*
+```
+
+```grammar
+$_:declModifiers
+abbrev $_ $_ where
+  $_*
+```
+:::
 
 
+/-
 {deftech}_Opaque constants_ are defined constants that are not subject to {tech key:="δ"}[δ-reduction] in the kernel.
 They are useful for specifying the existence of some function.
 Unlike {tech}[axioms], opaque declarations can only be used for types that are inhabited, so they do not risk introducing inconsistency.
@@ -946,7 +1105,31 @@ $_:declModifiers
 opaque $_ $_
 ```
 :::
+-/
 
+{deftech key:="opaque constants"}_不透明常量_是不在内核中受{tech key:="δ"}[δ-规约]约束的已定义常量。
+它们对于指定某个函数的存在性很有用。
+与{tech key:="axioms"}[公理]不同，不透明声明只能用于有居留的类型，因此不会引入不一致性的风险。
+同样与公理不同，类型的居留被用于编译代码中。
+{attr}`implemented_by`属性可用于指示编译器发出对某个其他函数的调用作为不透明常量的编译。
+
+:::syntax Lean.Parser.Command.declaration alias:=Lean.Parser.Command.opaque (title := "不透明常量")
+带有右侧的不透明定义像其他定义一样繁释。
+这证明了类型是有居留的；居留不再起进一步作用。
+```grammar
+$_:declModifiers
+opaque $_ $_ := $_
+```
+
+不透明常量也可以在没有右侧的情况下指定。
+繁释器通过合成{name}`Inhabited`的实例来填充右侧，如果失败则使用{name}`Nonempty`。
+```grammar
+$_:declModifiers
+opaque $_ $_
+```
+:::
+
+/-
 # Theorems
 
 :::paragraph
@@ -964,7 +1147,27 @@ However, because their use cases are quite different, they differ in many detail
 
 Theorems may be recursive, subject to the same conditions as {ref "recursive-definitions"}[recursive function definitions].
 However, it is more common to use tactics such as {tactic}`induction` or {tactic}`fun_induction` instead.
+-/
 
+# 定理
+
+:::paragraph
+因为{tech key:="propositions"}[命题]是其居留算作证明的类型，{deftech key:="theorems"}[定理]和定义在技术上非常相似。
+然而，由于它们的用例非常不同，它们在许多细节上有所不同：
+
+* 定理陈述必须是命题。
+  定义的类型可以居留在任何{tech key:="universe"}[宇宙]中。
+* 定理的标题（即定理陈述）在主体繁释之前完全繁释。
+  段落变量只有在标题中提及它们（或其依赖项）时才成为定理的参数。
+  这防止了証明的更改意外地更改定理陈述。
+* 定理默认是{tech key:="irreducible"}[不可规约的]。
+  因为同一命题的所有证明都是{tech key:="definitional equality"}[定义等价的]，所以很少有理由展开定理。
+:::
+
+定理可以是递归的，受与{ref "recursive-definitions"}[递归函数定义]相同的条件约束。
+但是，更常见的是使用策略如{tactic}`induction`或{tactic}`fun_induction`。
+
+/-
 :::syntax Lean.Parser.Command.declaration alias:=Lean.Parser.Command.theorem (title := "Theorems")
 The syntax of theorems is like that of definitions, except the codomain (that is, the theorem statement) in the signature is mandatory.
 ```grammar
@@ -991,8 +1194,55 @@ theorem $_ $_ where
 
 An {deftech}[example] is an anonymous definition that is elaborated and then discarded.
 Examples are useful for incremental testing during development and to make it easier to understand a file.
+-/
 
+:::syntax Lean.Parser.Command.declaration alias:=Lean.Parser.Command.theorem (title := "定理")
+定理的语法与定义类似，除了签名中的上域（即定理陈述）是强制的。
+```grammar
+$_:declModifiers
+theorem $_ $_ := $_
+```
+
+```grammar
+$_:declModifiers
+theorem $_ $_
+  $[| $_ => $_]*
+```
+
+```grammar
+$_:declModifiers
+theorem $_ $_ where
+  $_*
+```
+:::
+
+# 示例声明
+
+{deftech key:="example"}_示例_是一个匿名定义，经过繁释后被丢弃。
+示例对于开发过程中的增量测试和使文件更容易理解很有用。
+
+/-
 :::syntax Lean.Parser.Command.declaration alias:=Lean.Parser.Command.example (title := "Examples")
+```grammar
+$_:declModifiers
+example $_:optDeclSig := $_
+```
+
+```grammar
+$_:declModifiers
+example $_:optDeclSig
+  $[| $_ => $_]*
+```
+
+```grammar
+$_:declModifiers
+example $_:optDeclSig where
+  $_*
+```
+:::
+-/
+
+:::syntax Lean.Parser.Command.declaration alias:=Lean.Parser.Command.example (title := "示例")
 ```grammar
 $_:declModifiers
 example $_:optDeclSig := $_
